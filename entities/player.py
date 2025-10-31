@@ -60,27 +60,43 @@ class Player:
         
         Args:
             dt: Delta time in seconds
-            maze: Maze object for collision detection (optional for now)
+            maze: Maze object for collision detection
+            
+        Returns:
+            list: Items collected this frame
         """
         self.handle_input()
         
         # Try to change direction if requested
         if self.next_direction.length() > 0:
-            # TODO: Check if next_direction is valid (no wall collision)
-            # For now, just accept it
             if self.can_turn(maze):
                 self.direction = self.next_direction.copy()
                 self.update_rotation()
+                
+        # Calculate new position
+        new_x = self.x + self.direction.x * self.speed
+        new_y = self.y + self.direction.y * self.speed
         
-        # Move in current direction
-        if self.direction.length() > 0:
-            self.x += self.direction.x * self.speed
-            self.y += self.direction.y * self.speed
+        # Check collision with walls
+        if maze and maze.can_move_to(new_x, new_y, self.size):
+            self.x = new_x
+            self.y = new_y
+        elif not maze:  # No maze, allow free movement
+            self.x = new_x
+            self.y = new_y
             
-            # Update grid position
-            self.grid_x = int(self.x / CELL_SIZE)
-            self.grid_y = int(self.y / CELL_SIZE)
+        # Update grid position
+        self.grid_x = int(self.x / CELL_SIZE)
+        self.grid_y = int((self.y - MAZE_OFFSET_Y) / CELL_SIZE)
         
+        # Collect items - RETURN the collected items
+        collected_items = []
+        if maze:
+            item = maze.collect_item(self.grid_x, self.grid_y)
+            if item:
+                collected_items.append(item)
+                self.on_item_collected(item)
+                
         # Update chomping animation
         self.update_chomp_animation(dt)
         
@@ -89,6 +105,8 @@ class Player:
         
         # Screen wrapping (classic PacMan tunnels)
         self.handle_screen_wrap()
+        
+        return collected_items  # Return what was collected
     
     def can_turn(self, maze):
         """
@@ -100,9 +118,30 @@ class Player:
         Returns:
             bool: True if turn is valid
         """
-        # TODO: Implement wall collision check
-        # For now, always return True
-        return True
+        if not maze:
+            return True
+        
+        # Check if turning would lead to a wall
+        test_x = self.x + self.next_direction.x * self.speed
+        test_y = self.y + self.next_direction.y * self.speed
+        
+        return maze.can_move_to(test_x, test_y, self.size)
+    
+    def on_item_collected(self, item_type):
+        """
+        Handle item collection (visual/audio feedback).
+        
+        Args:
+            item_type: Type of item collected
+        """
+        if item_type == 'pellet':
+            # Visual feedback (we can add particle effect later)
+            pass
+        elif item_type == 'power_pellet':
+            self.activate_powerup('power_pellet')
+            print("Power Pellet! Ghosts are scared!")
+        elif item_type == 'key':
+            print("Key collected!")
     
     def update_rotation(self):
         """Update facing direction based on movement."""
